@@ -40,14 +40,14 @@ const workplaceLabels: Record<string, string> = {
 
 export default function Jobs() {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"created_at" | "match_score" | "salary_max">("created_at");
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
 
   const { data, isLoading, refetch } = trpc.job.list.useQuery({
     search: search || undefined,
-    status: statusFilter || undefined,
+    status: statusFilter === "all" ? undefined : statusFilter,
     sortBy,
     sortOrder: "desc",
     page,
@@ -181,7 +181,7 @@ export default function Jobs() {
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Statuses</SelectItem>
+                  <SelectItem value="all">All Statuses</SelectItem>
                   <SelectItem value="new">New</SelectItem>
                   <SelectItem value="saved">Saved</SelectItem>
                   <SelectItem value="applied">Applied</SelectItem>
