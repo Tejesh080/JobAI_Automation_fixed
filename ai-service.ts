@@ -93,7 +93,16 @@ async function callAiForJson<T>(
   userPrompt: string,
 ): Promise<T> {
   if (aiConfig.provider === "anthropic") {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    // Supports official Anthropic and Anthropic-compatible gateways such as Opus Proxy.
+    // For Opus Proxy on Render, set:
+    // ANTHROPIC_BASE_URL=https://opus.abhibots.com
+    // ANTHROPIC_MODEL=claude-sonnet-4-6
+    const anthropicBaseUrl = normalizeProviderBaseUrl(
+      process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com",
+    );
+    const anthropicModel = process.env.ANTHROPIC_MODEL || aiConfig.model;
+
+    const resp = await fetch(`${anthropicBaseUrl}/v1/messages`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -101,7 +110,7 @@ async function callAiForJson<T>(
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: aiConfig.model,
+        model: anthropicModel,
         max_tokens: 4096,
         system: systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
@@ -122,14 +131,21 @@ async function callAiForJson<T>(
   }
 
   if (aiConfig.provider === "openai") {
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    // Supports official OpenAI and OpenAI-compatible gateways.
+    // Example custom gateway: OPENAI_BASE_URL=https://your-gateway.com
+    const openaiBaseUrl = normalizeProviderBaseUrl(
+      process.env.OPENAI_BASE_URL || "https://api.openai.com",
+    );
+    const openaiModel = process.env.OPENAI_MODEL || aiConfig.model;
+
+    const resp = await fetch(`${openaiBaseUrl}/v1/chat/completions`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${aiConfig.apiKey}`,
       },
       body: JSON.stringify({
-        model: aiConfig.model,
+        model: openaiModel,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -152,6 +168,17 @@ async function callAiForJson<T>(
   }
 
   throw new Error("No AI provider configured");
+}
+
+/**
+ * Normalizes provider base URLs so users can safely paste either the root URL,
+ * a /v1 URL, or the Anthropic messages endpoint without causing duplicated paths.
+ */
+function normalizeProviderBaseUrl(rawUrl: string): string {
+  let url = rawUrl.trim().replace(/\/+$/, "");
+  url = url.replace(/\/v1\/messages$/i, "");
+  url = url.replace(/\/v1$/i, "");
+  return url;
 }
 
 /** Models sometimes wrap JSON in markdown code fences; strip those before parsing. */
